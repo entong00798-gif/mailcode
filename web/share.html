@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>接码 · MailCode</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e11d48'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<style>
+    :root{
+    --bg:#ffffff; --bg2:#ffe4ea; --card:rgba(255,255,255,.86); --line:rgba(15,23,42,.10);
+    --text:#0f172a; --muted:#64748b; --faint:#94a3b8;
+    --accent:#e11d48; --accent-2:#be123c; --accent-soft:rgba(225,29,72,.10);
+    --ok:#059669; --ok-soft:rgba(5,150,105,.12);
+    --danger:#e11d48; --danger-soft:rgba(225,29,72,.10);
+    --code:#0b4f42; --code-bg:rgba(5,150,105,.08);
+    --shadow:0 18px 44px -22px rgba(15,23,42,.18);
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:
+      radial-gradient(600px 400px at 12% -5%, color-mix(in srgb, var(--bg2) 85%, transparent), transparent 70%),
+      radial-gradient(700px 460px at 100% 0%, color-mix(in srgb, var(--bg2) 60%, transparent), transparent 70%);
+  }
+  .mono{font-family:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace}
+
+  .topbar{max-width:900px; margin:0 auto; padding:22px 24px 8px; display:flex; align-items:center; justify-content:space-between; gap:16px}
+  .brand{display:flex; align-items:center; gap:12px}
+  .logo{
+    width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+    background:linear-gradient(135deg,var(--accent),#7c3aed); color:#fff;
+    font-weight:800; font-size:19px; box-shadow:0 8px 18px -8px var(--accent);
+  }
+  .brand b{display:block; font-size:17px; letter-spacing:.2px}
+  .brand small{display:block; color:var(--muted); font-size:12px; margin-top:2px}
+  .status{
+    display:inline-flex; align-items:center; gap:8px; padding:7px 13px; border-radius:999px;
+    background:var(--card); border:1px solid var(--line); font-size:12.5px; color:var(--muted);
+    box-shadow:var(--shadow); white-space:nowrap;
+  }
+  .status i{width:8px; height:8px; border-radius:50%; background:var(--faint); display:inline-block}
+  .status.online i{background:var(--ok); animation:pulse 1.8s infinite}
+  .status.offline i{background:var(--danger)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+  main{max-width:900px; margin:0 auto; padding:14px 24px 56px}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:20px;
+  }
+  .label{font-size:12.5px; color:var(--muted); letter-spacing:.4px; font-weight:600}
+  .label.row{display:flex; align-items:center; justify-content:space-between}
+  .badge{background:var(--accent-soft); color:var(--accent); border-radius:999px; padding:2px 9px; font-size:12px; font-weight:700; min-width:24px; text-align:center}
+
+  .btn{
+    appearance:none; border:1px solid var(--line); background:var(--card); color:var(--text);
+    height:46px; padding:0 18px; border-radius:13px; font-size:14.5px; font-weight:600;
+    cursor:pointer; font-family:inherit; transition:transform .08s, filter .15s;
+    white-space:nowrap; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45; cursor:not-allowed; transform:none}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#fff; border-color:transparent; box-shadow:0 10px 22px -10px var(--accent)}
+  .btn.ghost{background:transparent}
+  .btn.link{background:var(--accent-soft); color:var(--accent); border-color:transparent}
+  .btn.block{width:100%}
+
+  #loading,#dead{text-align:center; padding:46px 20px}
+  #loading{color:var(--muted); font-size:14px}
+  .dead-icon{
+    width:54px; height:54px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center;
+    background:var(--danger-soft); color:var(--danger); font-size:26px; font-weight:800;
+  }
+  #dead h2{margin:0 0 8px; font-size:19px}
+  #dead p{margin:0; color:var(--muted); font-size:13.5px; line-height:1.6}
+
+  #app{display:flex; flex-direction:column; gap:16px}
+  .addr-card{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap}
+  .addr-main{min-width:0; flex:1 1 300px}
+  .addr{
+    font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+    font-size:clamp(18px,3vw,24px); font-weight:700; margin-top:8px; word-break:break-all; letter-spacing:-.2px;
+  }
+  .ttl{
+    display:inline-block; margin-left:8px; padding:1px 9px; border-radius:999px;
+    background:var(--ok-soft); color:var(--ok); font-weight:700; font-size:12px;
+    font-family:"JetBrains Mono",Consolas,monospace;
+  }
+  .ttl.sync{background:var(--accent-soft); color:var(--accent); font-family:inherit}
+  .ttl.warn{background:var(--danger-soft); color:var(--danger)}
+  .addr-actions .btn{height:44px; padding:0 16px; border-radius:12px; font-size:14px}
+
+  .grid{display:grid; grid-template-columns:330px minmax(0,1fr); gap:16px; align-items:start}
+  .grid > *{min-width:0}
+  @media (max-width:800px){ .grid{grid-template-columns:minmax(0,1fr)} }
+
+  .code-card{display:flex; flex-direction:column; gap:14px; text-align:center; position:relative; overflow:hidden}
+  .code-card::after{
+    content:""; position:absolute; width:180px; height:180px; border-radius:50%;
+    background:radial-gradient(circle, color-mix(in srgb,var(--ok) 14%,transparent), transparent 70%);
+    top:-70px; right:-60px; pointer-events:none;
+  }
+  .code-wrap{background:var(--code-bg); border-radius:16px; padding:22px 10px; margin-top:2px}
+  .code{
+    font-family:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+    font-size:clamp(34px,6vw,46px); font-weight:800; letter-spacing:6px; color:var(--code);
+    line-height:1.1; user-select:all;
+  }
+  .code.idle{color:color-mix(in srgb,var(--code) 38%,transparent); letter-spacing:4px}
+  .code.pop{animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{0%{transform:scale(.86); opacity:.4}100%{transform:scale(1); opacity:1}}
+  .code-meta{font-size:12.5px; color:var(--muted); min-height:18px; line-height:1.5; overflow-wrap:anywhere}
+
+  .inbox-card{min-height:280px; display:flex; flex-direction:column}
+  .empty{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:34px 10px 26px; color:var(--muted); text-align:center; gap:4px}
+  .empty p{margin:14px 0 2px; font-size:14.5px; font-weight:600; color:var(--text)}
+  .empty small{font-size:12.5px; color:var(--muted)}
+  .radar{position:relative; width:64px; height:64px; display:grid; place-items:center}
+  .radar span{width:12px; height:12px; border-radius:50%; background:var(--accent); z-index:1}
+  .radar i{position:absolute; inset:0; border-radius:50%; border:2px solid var(--accent); opacity:0; animation:radar 2.2s ease-out infinite}
+  .radar i:nth-child(2){animation-delay:1.1s}
+  @keyframes radar{0%{transform:scale(.25); opacity:.75}100%{transform:scale(1); opacity:0}}
+
+  .msgs{list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:8px; max-height:560px; overflow:auto}
+  .msg{border:1px solid var(--line); border-radius:14px; background:color-mix(in srgb,var(--card) 88%,var(--bg))}
+  .msg.fresh{animation:fresh 1.2s ease}
+  @keyframes fresh{0%{background:var(--ok-soft)}100%{background:transparent}}
+  .msg-head{display:flex; gap:12px; padding:13px 14px; cursor:pointer; align-items:flex-start}
+  .avatar{width:36px; height:36px; border-radius:10px; flex:0 0 36px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent); font-weight:800; font-size:14px; margin-top:2px}
+  .msg-main{flex:1; min-width:0}
+  .msg-top{display:flex; justify-content:space-between; gap:10px; font-size:12px; color:var(--muted)}
+  .msg-top .sender{font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:68%}
+  .msg-top time{flex:0 0 auto; font-family:"JetBrains Mono",Consolas,monospace; font-size:11.5px}
+  .subject{font-size:14.5px; font-weight:600; margin:3px 0 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .preview{font-size:12.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .msg-right{display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:0 0 auto}
+  .chip{
+    border:0; cursor:pointer; border-radius:9px; padding:5px 10px; font-weight:800; font-size:14px;
+    font-family:"JetBrains Mono",Consolas,monospace; background:var(--ok-soft); color:var(--ok); letter-spacing:1px;
+  }
+  .chev{color:var(--faint); font-size:11px; transition:transform .2s; margin-top:2px}
+  .msg.open .chev{transform:rotate(180deg)}
+  .msg-body{border-top:1px dashed var(--line); padding:12px 14px 14px; display:none}
+  .msg.open .msg-body{display:block}
+  .body-text{margin:0; white-space:pre-wrap; word-break:break-word; font-size:13px; line-height:1.65; color:var(--text); font-family:inherit; max-height:300px; overflow:auto}
+  .body-links{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .body-links .btn{height:36px; padding:0 12px; font-size:12.5px; border-radius:10px; background:var(--accent-soft); color:var(--accent); border-color:transparent}
+
+  .foot-tip{margin:2px 4px 0; text-align:center; color:var(--faint); font-size:12px; line-height:1.6}
+  #claimSwitch{text-align:center; margin-top:2px}
+
+  .toasts{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; z-index:50; align-items:center}
+  .toast{background:#0f172a; color:#fff; padding:10px 18px; border-radius:999px; font-size:13.5px; box-shadow:0 12px 30px -10px rgba(0,0,0,.45); animation:toast .25s ease; max-width:90vw}
+  @keyframes toast{from{opacity:0; transform:translateY(8px)}to{opacity:1; transform:none}}
+  @media (prefers-color-scheme: dark){ .toast{background:#e6ecf7; color:#0b1020} }
+
+  [hidden]{display:none !important}
+
+  @media (max-width:520px){
+    .topbar{padding:16px 16px 4px}
+    .brand small{display:none}
+    .brand b{font-size:16px}
+    .status{font-size:11.5px; padding:6px 10px}
+    main{padding:8px 16px 44px}
+    .addr-actions{width:100%}
+    .addr-actions .btn{flex:1}
+    .msg-top .sender{max-width:56%}
+  }
+
+  /* ---- 视觉改版：白色背景 + 玫红点缀（登录页保持深色设计稿不动） ---- */
+  body{background:#ffffff;}
+  body::before{
+    background:
+      radial-gradient(900px 520px at 8% -10%, rgba(244,63,94,.10), transparent 62%),
+      radial-gradient(760px 480px at 100% -6%, rgba(244,114,182,.08), transparent 62%),
+      radial-gradient(900px 600px at 50% 120%, rgba(225,29,72,.05), transparent 70%);
+  }
+  .logo{background:linear-gradient(135deg,#fbcfe8,#e11d48); box-shadow:0 10px 22px -10px rgba(225,29,72,.5);}
+  .card,.status,.tabs,.field,.modal,.share-item{backdrop-filter:blur(16px) saturate(1.1); -webkit-backdrop-filter:blur(16px) saturate(1.1);}
+  .card{background:rgba(255,255,255,.86); border-color:rgba(15,23,42,.08);}
+  .btn.soft,.btn.link{background:rgba(225,29,72,.10); color:#be123c;}
+  .btn:hover{border-color:rgba(225,29,72,.30);}
+  .btn.ghost{background:rgba(255,255,255,.6);}
+  .field{background:#fff; border-color:rgba(15,23,42,.12);}
+  .field:focus-within{border-color:#fb7185; box-shadow:0 0 0 4px rgba(244,63,94,.14);}
+  .field select option{background:#fff; color:#0f172a;}
+  .tab.active{background:rgba(225,29,72,.10); color:#be123c;}
+  .status{background:#fff;}
+  .toast{background:#1a1118; color:#fff; border:1px solid rgba(255,255,255,.14);}
+  .api-pre{background:rgba(15,23,42,.04); color:#1e293b; border:1px solid rgba(15,23,42,.08);}
+  .msg{background:rgba(255,255,255,.9); border-color:rgba(15,23,42,.08);}
+  .msg:hover{border-color:rgba(225,29,72,.30);}
+  .avatar{background:rgba(225,29,72,.10); color:#be123c;}
+  .chip{background:rgba(5,150,105,.12); color:#047857;}
+  .code-wrap{background:rgba(5,150,105,.07); border:1px solid rgba(5,150,105,.14);}
+  .badge{background:rgba(225,29,72,.10); color:#be123c;}
+  .radar span{background:#e11d48;}
+  .radar i{border-color:#e11d48;}
+  .ttl{background:rgba(5,150,105,.12); color:#047857;}
+  .ttl.warn{background:rgba(225,29,72,.10); color:#be123c;}
+  .ttl.sync{background:rgba(225,29,72,.10); color:#be123c;}
+  .modal{background:rgba(255,255,255,.96);}
+  .icon-btn{background:rgba(15,23,42,.05);}
+  .share-item{background:rgba(255,255,255,.9);}
+  .share-url{color:#be123c;}
+  .code-card::after{background:radial-gradient(circle, rgba(5,150,105,.10), transparent 70%);}
+  .empty p{color:#0f172a;}
+  .code-meta{color:#64748b;}
+
+  /* ---- 主按钮：白色磨砂玻璃（浅色主题版） ---- */
+  .btn.primary{
+    position:relative; isolation:isolate; overflow:hidden;
+    color:#0f172a; text-shadow:none;
+    border:1px solid rgba(15,23,42,.10);
+    background:linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.66));
+    -webkit-backdrop-filter:blur(20px) saturate(1.2);
+    backdrop-filter:blur(20px) saturate(1.2);
+    box-shadow:0 16px 30px -18px rgba(15,23,42,.35),
+      inset 0 1px 1px rgba(255,255,255,1),
+      inset 0 -2px 8px rgba(15,23,42,.08);
+    transition:transform .18s ease, background .18s ease, box-shadow .18s ease;
+  }
+  .btn.primary::before{
+    content:""; position:absolute; z-index:-1; inset:0; pointer-events:none; border-radius:inherit;
+    background:radial-gradient(ellipse at var(--glass-x,28%) var(--glass-y,0%), rgba(255,255,255,.95), transparent 60%);
+  }
+  .btn.primary::after{
+    content:""; position:absolute; z-index:-1; inset:0; pointer-events:none; border-radius:inherit; padding:1px;
+    background:linear-gradient(135deg, rgba(255,255,255,1), rgba(255,255,255,.15) 38%, rgba(255,255,255,.35) 70%, rgba(255,255,255,.95));
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite:exclude;
+  }
+  .btn.primary:hover{
+    background:linear-gradient(135deg, rgba(255,255,255,1), rgba(255,255,255,.8));
+    transform:translateY(-1px);
+  }
+  .btn.primary:active{transform:scale(.975);}
+  .btn.primary:disabled{opacity:.5; transform:none;}
+  .btn.primary:focus-visible{outline:2px solid #fb7185; outline-offset:2px;}
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
+    .btn.primary{background:linear-gradient(135deg,#ffffff,#eef1f6);}
+  }
+  @media (prefers-reduced-transparency: reduce){
+    .btn.primary{background:#f3f5f9; -webkit-backdrop-filter:none; backdrop-filter:none;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .btn.primary{transition:none;}
+    .btn.primary:active{transform:none;}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">M</div>
+    <div>
+      <b>MailCode 接码</b>
+      <small id="brandSub">正在连接…</small>
+    </div>
+  </div>
+  <div class="status" id="status"><i></i><span>连接中…</span></div>
+</header>
+
+<main>
+  <section id="loading" class="card">正在加载接码页面…</section>
+
+  <section id="dead" class="card" hidden>
+    <div class="dead-icon">!</div>
+    <h2 id="deadTitle">链接已失效</h2>
+    <p id="deadText">请联系发给你链接的人重新获取。</p>
+  </section>
+
+  <section id="app" hidden>
+    <div class="card addr-card">
+      <div class="addr-main">
+        <div class="label"><span id="addrLabel">收件邮箱</span> <span class="ttl" id="ttl" hidden></span></div>
+        <div class="addr" id="addrText">--</div>
+      </div>
+      <div class="addr-actions">
+        <button class="btn primary" id="copyAddrBtn" type="button">复制邮箱地址</button>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div class="card code-card">
+        <div class="label">最新验证码</div>
+        <div class="code-wrap"><div class="code idle mono" id="codeText">------</div></div>
+        <button class="btn primary block" id="copyCodeBtn" type="button" disabled>复制验证码</button>
+        <div class="code-meta" id="codeMeta">等待邮件到达…</div>
+        <a class="btn link block" id="linkBtn" target="_blank" rel="noopener noreferrer" hidden>打开验证链接</a>
+      </div>
+
+      <div class="card inbox-card">
+        <div class="label row"><span>收件箱</span><span class="badge" id="msgCount">0</span></div>
+        <div class="empty" id="emptyState">
+          <div class="radar"><i></i><i></i><span></span></div>
+          <p>正在等待新邮件…</p>
+          <small>把上面的邮箱填到需要验证的网站即可</small>
+        </div>
+        <ul class="msgs" id="msgList"></ul>
+      </div>
+    </div>
+
+    <p class="foot-tip">本页面只读并自动刷新，请保持打开。邮箱只显示最新收到的邮件。</p>
+    <div id="claimSwitch" hidden>
+      <button class="btn ghost" id="claimNewBtn" type="button">换一个新邮箱</button>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const CLAIM_KEY = "mailcode.claim.token";
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+
+  let MODE = "none", SLUG = "", TOKEN = null, API = "";
+  if (path === "/claim") MODE = "claim";
+  else if (path.indexOf("/r/") === 0) { MODE = "share"; SLUG = decodeURIComponent(path.slice(3)); }
+
+  const state = {
+    ready: false, address: null, expiresAt: 0, keepLatest: 0,
+    messages: [], lastId: 0, latest: null,
+    openIds: new Set(), details: new Map(),
+    pollTimer: null, pollBusy: false,
+  };
+
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
+  ));
+
+  function toast(msg){
+    const box = $("toasts");
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .25s"; }, 2200);
+    setTimeout(() => el.remove(), 2500);
+  }
+
+  async function api(pathname, opts){
+    const res = await fetch(pathname, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+    let data = null;
+    try { data = await res.json(); } catch(e){}
+    if (!res.ok) {
+      const d = data && data.detail;
+      const err = new Error((d && d.message) || (typeof d === "string" ? d : "请求失败") + " (" + res.status + ")");
+      err.status = res.status;
+      err.code = d && d.error;
+      throw err;
+    }
+    return data;
+  }
+
+  async function copyText(text, okMsg){
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        document.execCommand("copy"); ta.remove();
+      }
+      toast(okMsg || "已复制");
+    } catch(e) {
+      toast("复制失败，请长按选择复制");
+    }
+  }
+
+  // ------------------------------------------------------------ states
+  function showDead(e){
+    state.ready = false;
+    stopPolling();
+    $("loading").hidden = true; $("app").hidden = true; $("dead").hidden = false;
+    const st = $("status"); st.className = "status offline"; st.querySelector("span").textContent = "链接不可用";
+    let title = "链接已失效", text = "请联系发给你链接的人重新获取。";
+    if (e && e.status === 404) { title = "链接不存在或已被撤销"; text = e.message || text; }
+    else if (e && e.status === 410) { title = "链接已过期"; text = e.message || "请联系发给你链接的人重新生成。"; }
+    else if (e && e.message) { title = "加载失败"; text = e.message; }
+    $("deadTitle").textContent = title;
+    $("deadText").textContent = text;
+    $("brandSub").textContent = "链接不可用";
+    document.title = "接码 · 链接不可用";
+  }
+
+  function showApp(info){
+    state.ready = true;
+    state.address = info.address;
+    state.expiresAt = Number(info.expires_at || 0);
+    state.keepLatest = Number(info.keep_latest || (info.imap && info.imap.keep_latest) || 0);
+    state.messages = []; state.lastId = 0; state.latest = null;
+    state.openIds.clear(); state.details.clear();
+    $("addrText").textContent = info.address;
+    $("addrLabel").textContent = info.label ? ("收件邮箱 · " + info.label) : "收件邮箱";
+    document.title = "接码 · " + info.address;
+    const st = $("status"); st.className = "status online"; st.querySelector("span").textContent = "接码中 · 自动刷新";
+    $("brandSub").textContent = "打开本页即可接收验证码";
+    $("loading").hidden = true; $("dead").hidden = true; $("app").hidden = false;
+    if (MODE === "claim") $("claimSwitch").hidden = false;
+    renderCode(null, false);
+    renderMessages();
+    updateCountdown();
+  }
+
+  // ------------------------------------------------------------ polling
+  function startPolling(){
+    stopPolling();
+    state.pollTimer = setInterval(pollOnce, 1500);
+  }
+  function stopPolling(){
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+  }
+
+  async function pollOnce(){
+    if (!state.ready || state.pollBusy || !API) return;
+    state.pollBusy = true;
+    try {
+      const data = await api(API + "/messages?since_id=" + state.lastId);
+      if (typeof data.expires_at === "number" && state.expiresAt > 0) state.expiresAt = data.expires_at;
+      const fresh = (data.messages || []).slice().sort((a, b) => a.id - b.id);
+      if (fresh.length) {
+        fresh.forEach((m) => {
+          state.messages.unshift(m);
+          if (m.id > state.lastId) state.lastId = m.id;
+        });
+        state.messages.sort((a, b) => b.id - a.id);
+        if (state.keepLatest > 0 && state.messages.length > state.keepLatest) {
+          state.messages = state.messages.slice(0, state.keepLatest);
+          const ids = new Set(state.messages.map((m) => m.id));
+          Array.from(state.openIds).forEach((id) => { if (!ids.has(id)) state.openIds.delete(id); });
+        }
+        const newestWithCode = state.messages.find((m) => m.code);
+        if (newestWithCode) {
+          const prevId = state.latest && state.latest.id;
+          setLatest(newestWithCode, prevId !== newestWithCode.id);
+        } else if (state.keepLatest > 0) {
+          state.latest = null;
+          renderCode(null, false);
+        }
+        renderMessages(fresh.map((m) => m.id));
+        fresh.forEach((m) => { if (m.code) toast("收到验证码 " + m.code); });
+      }
+    } catch(e) {
+      if (e.status === 404 || e.status === 410) { showDead(e); }
+    } finally {
+      state.pollBusy = false;
+    }
+  }
+
+  // ------------------------------------------------------------ render: code
+  function setLatest(msg, animate){
+    state.latest = {
+      id: msg.id, code: msg.code, codes: msg.codes || [msg.code], link: msg.link,
+      links: msg.links || [], sender: msg.sender, sender_name: msg.sender_name,
+      subject: msg.subject, created_at: msg.created_at,
+    };
+    renderCode(state.latest, animate);
+  }
+
+  function renderCode(latest, animate){
+    const el = $("codeText");
+    const meta = $("codeMeta");
+    const btn = $("copyCodeBtn");
+    const link = $("linkBtn");
+    if (!latest || !latest.code) {
+      el.textContent = "------";
+      el.classList.add("idle");
+      el.classList.remove("pop");
+      btn.disabled = true;
+      meta.textContent = "等待邮件到达…";
+      link.hidden = true;
+      return;
+    }
+    el.classList.remove("idle");
+    el.textContent = latest.code;
+    if (animate) {
+      el.classList.remove("pop");
+      void el.offsetWidth;
+      el.classList.add("pop");
+    }
+    btn.disabled = false;
+    const from = latest.sender_name ? (latest.sender_name + " <" + latest.sender + ">") : (latest.sender || "未知发件人");
+    meta.textContent = "来自 " + from + (latest.subject ? " · " + latest.subject : "");
+    if (latest.link) { link.href = latest.link; link.hidden = false; } else { link.hidden = true; }
+  }
+
+  // ------------------------------------------------------------ render: messages
+  function timeStr(ts){
+    const d = new Date(ts * 1000);
+    const p = (n) => String(n).padStart(2, "0");
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function renderMessages(freshIds){
+    const list = $("msgList");
+    const empty = $("emptyState");
+    const fresh = new Set(freshIds || []);
+    $("msgCount").textContent = String(state.messages.length);
+    if (!state.messages.length) {
+      list.innerHTML = "";
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    list.innerHTML = state.messages.map((m) => {
+      const isOpen = state.openIds.has(m.id);
+      const name = (m.sender_name || m.sender || "?").trim();
+      const initial = (name[0] || "?").toUpperCase();
+      return '' +
+        '<li class="msg' + (isOpen ? " open" : "") + (fresh.has(m.id) ? " fresh" : "") + '" data-id="' + m.id + '">' +
+          '<div class="msg-head">' +
+            '<div class="avatar">' + esc(initial) + '</div>' +
+            '<div class="msg-main">' +
+              '<div class="msg-top"><span class="sender">' + esc(m.sender_name || m.sender || "未知发件人") + '</span><time>' + timeStr(m.created_at) + '</time></div>' +
+              '<div class="subject">' + esc(m.subject || "(无主题)") + '</div>' +
+              '<div class="preview">' + esc(m.preview || "") + '</div>' +
+            '</div>' +
+            '<div class="msg-right">' +
+              (m.code ? '<button class="chip" type="button" data-copy="' + esc(m.code) + '" title="点击复制">' + esc(m.code) + '</button>' : '') +
+              '<span class="chev">▼</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="msg-body">' + bodyHtml(m) + '</div>' +
+        '</li>';
+    }).join("");
+  }
+
+  function bodyHtml(m){
+    const d = state.details.get(m.id);
+    if (!d) return '<div class="code-meta">正在加载正文…</div>';
+    let html = '<pre class="body-text">' + esc(d.body_text || "(无正文)") + '</pre>';
+    const links = d.links || [];
+    if (links.length) {
+      html += '<div class="body-links">' + links.slice(0, 4).map((u, i) =>
+        '<a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(u) + '">打开链接 ' + (i + 1) + '</a>'
+      ).join("") + '</div>';
+    }
+    return html;
+  }
+
+  async function toggleMessage(li){
+    const id = Number(li.dataset.id);
+    if (state.openIds.has(id)) {
+      state.openIds.delete(id);
+      li.classList.remove("open");
+      return;
+    }
+    state.openIds.add(id);
+    li.classList.add("open");
+    if (!state.details.has(id)) {
+      try {
+        const d = await api(API + "/messages/" + id);
+        state.details.set(id, d);
+        const body = li.querySelector(".msg-body");
+        if (body) body.innerHTML = bodyHtml({ id: id });
+      } catch(e) {
+        const body = li.querySelector(".msg-body");
+        if (body) body.innerHTML = '<div class="code-meta">正文加载失败</div>';
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ countdown
+  function fmtLeft(left){
+    const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+    const p = (n) => String(n).padStart(2, "0");
+    return h > 0 ? (h + ":" + p(m) + ":" + p(s)) : (p(m) + ":" + p(s));
+  }
+
+  function updateCountdown(){
+    if (!state.ready) return;
+    const el = $("ttl");
+    el.hidden = false;
+    if (!state.expiresAt) {
+      el.textContent = "长期有效";
+      el.className = "ttl sync";
+      return;
+    }
+    const left = Math.max(0, Math.floor(state.expiresAt - Date.now() / 1000));
+    if (left > 86400 * 30) {
+      el.textContent = "长期有效";
+      el.className = "ttl sync";
+      return;
+    }
+    el.textContent = "剩余 " + fmtLeft(left);
+    el.className = "ttl" + (left <= 120 ? " warn" : "");
+  }
+
+  // ------------------------------------------------------------ claim mode
+  async function enterClaim(token){
+    TOKEN = token;
+    API = "/api/mailboxes/" + encodeURIComponent(token);
+    const info = await api(API);
+    showApp(info);
+    startPolling();
+    await pollOnce();
+  }
+
+  async function claimNew(){
+    $("loading").hidden = false; $("dead").hidden = true; $("app").hidden = true;
+    const mb = await api("/api/mailboxes", { method: "POST", body: JSON.stringify({}) });
+    try { localStorage.setItem(CLAIM_KEY, mb.token); } catch(e){}
+    await enterClaim(mb.token);
+  }
+
+  async function claimInit(){
+    let token = null;
+    try { token = localStorage.getItem(CLAIM_KEY); } catch(e){}
+    if (token) {
+      try { await enterClaim(token); return; }
+      catch(e) { if (!(e.status === 404 || e.status === 410)) { showDead(e); return; } }
+    }
+    try { await claimNew(); } catch(e) { showDead(e); }
+  }
+
+  // ------------------------------------------------------------ events
+  $("copyAddrBtn").addEventListener("click", () => { if (state.address) copyText(state.address, "邮箱地址已复制"); });
+  $("copyCodeBtn").addEventListener("click", () => { if (state.latest && state.latest.code) copyText(state.latest.code, "验证码已复制"); });
+  $("msgList").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (chip) { e.stopPropagation(); copyText(chip.dataset.copy, "验证码已复制"); return; }
+    const head = e.target.closest(".msg-head");
+    if (head) toggleMessage(head.closest(".msg"));
+  });
+  $("claimNewBtn").addEventListener("click", async () => {
+    const old = TOKEN;
+    const btn = $("claimNewBtn");
+    btn.disabled = true;
+    stopPolling();
+    try {
+      if (old) { api("/api/mailboxes/" + encodeURIComponent(old), { method: "DELETE" }).catch(() => {}); }
+      await claimNew();
+      toast("已换新邮箱");
+    } catch(e) {
+      toast(e.message || "生成失败，请稍后重试");
+      if (old) { try { await enterClaim(old); } catch(_){ } }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ------------------------------------------------------------ boot
+  (async function boot(){
+    setInterval(updateCountdown, 500);
+    if (MODE === "share") {
+      if (!SLUG) { showDead({ status: 404 }); return; }
+      API = "/api/share/" + encodeURIComponent(SLUG);
+      try {
+        const info = await api(API);
+        showApp(info);
+        startPolling();
+        await pollOnce();
+      } catch(e) { showDead(e); }
+    } else if (MODE === "claim") {
+      await claimInit();
+    } else {
+      showDead({ status: 404 });
+    }
+  })();
+})();
+</script>
+<script>
+(function(){
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var SEL = ".btn.primary";
+  var frame = 0, pending = null;
+  function move(e){
+    var el = e.target && e.target.closest && e.target.closest(SEL);
+    if (!el) return;
+    pending = { el: el, x: e.clientX, y: e.clientY };
+    if (frame) return;
+    frame = requestAnimationFrame(function(){
+      frame = 0; if (!pending) return;
+      var p = pending; pending = null;
+      var b = p.el.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      p.el.style.setProperty("--glass-x", Math.max(0, Math.min(100, (p.x - b.left) / b.width * 100)) + "%");
+      p.el.style.setProperty("--glass-y", Math.max(0, Math.min(100, (p.y - b.top) / b.height * 100)) + "%");
+    });
+  }
+  document.addEventListener("pointermove", move, { passive: true });
+})();
+</script>
+</body>
+</html>

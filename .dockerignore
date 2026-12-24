@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+data/
+logs/
+tools/
+promo/
+tests/
+*.log
+*.png
+*.cmd
+*.vbs
+.env

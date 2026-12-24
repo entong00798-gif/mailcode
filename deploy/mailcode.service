@@ -1,0 +1,32 @@
+[Unit]
+Description=MailCode temporary email verification service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/mailcode
+Environment="MAILCODE_DOMAINS=mail.yourdomain.com,gmail.com"
+Environment="MAILCODE_SMTP_HOST=0.0.0.0"
+Environment="MAILCODE_SMTP_PORT=25"
+Environment="MAILCODE_HTTP_HOST=127.0.0.1"
+Environment="MAILCODE_HTTP_PORT=8000"
+Environment="MAILCODE_DEFAULT_TTL=1800"
+Environment="MAILCODE_DB=/opt/mailcode/data/mailcode.db"
+# 对外暴露时建议设置：绑定/管理自己邮箱的接口将要求请求头 X-Admin-Key
+# Environment="MAILCODE_ADMIN_KEY=change-me-to-a-long-random-string"
+# 用 Cloudflare Email Worker 转发收信时设置（见 deploy/cloudflare-worker.js），
+# /api/ingest 将要求请求头 X-Ingest-Key；不设置则该接口关闭
+# Environment="MAILCODE_INGEST_KEY=change-me-to-another-long-random-string"
+ExecStart=/usr/bin/python3 /opt/mailcode/run.py
+Restart=always
+RestartSec=3
+
+# 非 root 账号绑定 25 端口
+User=mailcode
+Group=mailcode
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
