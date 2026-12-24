@@ -481,6 +481,7 @@
       </details>
       <p class="hint">只读同步，不会改动你邮箱里的已读状态。收件箱<b>只收最新收到的邮件</b>（默认只保留最新 1 封，高级设置可改）。<b>QQ / 163 / 126 / Gmail</b> 等要填<b>授权码</b>（在邮箱网页版「设置 → 账户 → 开启 IMAP 服务」里生成），不是登录密码。</p>
     </form>
+    <p class="hint" id="tempNotice" hidden>当前显示的是你<b>绑定的邮箱</b>，临时邮箱点上面的「生成新邮箱」就能新建一个；绑定邮箱请到「绑定我的邮箱」标签里查看。</p>
     <div class="card batch-card" id="imapCard" hidden>
       <div class="label row">
         <span>我绑定的邮箱 <span class="badge" id="imapCount">0</span></span>
@@ -538,7 +539,7 @@
     </div>
   </section>
 
-  <section class="card api-card">
+  <section class="card api-card" id="apiCard">
     <div class="label">接口调用（脚本 / 程序对接）</div>
     <pre class="api-pre" id="apiSample"></pre>
   </section>
@@ -822,7 +823,10 @@
     state.details.clear();
     try { localStorage.setItem(STORE_KEY, mb.token); } catch(e){}
     setUrlToken(mb.token);
-    $("workspace").hidden = false;
+    // 绑定邮箱归「绑定我的邮箱」标签，临时/自定义邮箱归各自标签，互不串台
+    if (state.imap && state.tab !== "mine") switchTab("mine");
+    else if (!state.imap && state.tab === "mine") switchTab("temp");
+    syncWorkspaceForTab();
     $("shareModal").hidden = true;
     $("addrText").textContent = mb.address;
     applyMailboxMode();
@@ -867,7 +871,7 @@
     try { localStorage.removeItem(STORE_KEY); } catch(e){}
     setUrlToken(null);
     stopPolling();
-    $("workspace").hidden = true;
+    syncWorkspaceForTab();
     $("shareModal").hidden = true;
     renderApiSample();
   }
@@ -1383,6 +1387,17 @@
   });
 
   // ------------------------------------------------------------ tabs
+  // 收件箱工作区只在对应标签下展示：绑定邮箱→「绑定我的邮箱」，临时/自定义→其它标签
+  function syncWorkspaceForTab(){
+    const isImap = !!state.imap;
+    const has = !!state.token;
+    $("workspace").hidden = !(has && (state.tab === "mine" ? isImap : !isImap));
+    const apiCard = $("apiCard");
+    if (apiCard) apiCard.hidden = !has || (state.tab === "mine" ? !isImap : isImap);
+    const notice = $("tempNotice");
+    if (notice) notice.hidden = !(has && isImap && state.tab !== "mine");
+  }
+
   function switchTab(name){
     state.tab = name;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
@@ -1391,6 +1406,7 @@
     $("bindForm").hidden = name !== "mine";
     if (name === "mine") loadImapAccounts();
     else $("imapCard").hidden = true;
+    syncWorkspaceForTab();
   }
   document.querySelectorAll(".tab").forEach((t) => {
     t.addEventListener("click", () => switchTab(t.dataset.tab));
